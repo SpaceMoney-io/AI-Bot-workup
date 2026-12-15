@@ -1,0 +1,18 @@
+# Optional local config. Environment variables win.
+# Do not put API keys in this file if you might commit it. Use .env.
+
+host: 127.0.0.1
+port: 8080
+expose: false
+provider: openai_compat
+base_url: http://127.0.0.1:11434/v1
+model: llama3.2
+context_tokens: 8192
+native_tool_calling: auto
+permission_mode: confirm
+sandbox: restricted
+search_provider: searxng
+searxng_url: http://127.0.0.1:8088
+allow_live_trading: false
+allow_self_modify: false
+idle_lock_minutes: 15
