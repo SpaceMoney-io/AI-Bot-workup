@@ -231,6 +231,56 @@ class VaultService:
         self._persist()
         return item.id
 
+    def update(
+        self,
+        item_id: str,
+        *,
+        username: str | None = None,
+        password: str | None = None,
+        api_key: str | None = None,
+        totp_seed: str | None = None,
+        notes: str | None = None,
+        url: str | None = None,
+        confirmed: bool,
+    ) -> None:
+        self._require(confirmed)
+        item = self._find(item_id)
+        if username is not None:
+            item.username = username[:200]
+        if password is not None:
+            item.password = password
+        if api_key is not None:
+            item.api_key = api_key
+        if totp_seed is not None:
+            item.totp_seed = totp_seed
+        if notes is not None:
+            item.notes = notes
+        if url is not None:
+            item.url = url[:300]
+        self._persist()
+
+    def rotate_password(self, item_id: str, *, confirmed: bool) -> str:
+        self._require(confirmed)
+        item = self._find(item_id)
+        fresh = generate_password()
+        item.password = fresh
+        self._persist()
+        return fresh
+
+    def find_exact_label(self, label: str) -> VaultItem | None:
+        if self.locked:
+            raise VaultError("vault is locked")
+        for item in self._items:
+            if item.label == label:
+                return item
+        return None
+
+    def _find(self, item_id: str) -> VaultItem:
+        for item in self._items:
+            if item.id == item_id:
+                return item
+        raise VaultError("item not found")
+
     def delete(self, item_id: str, confirmed: bool) -> None:
         self._require(confirmed)
         before = len(self._items)

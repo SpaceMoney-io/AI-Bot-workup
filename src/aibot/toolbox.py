@@ -51,6 +51,7 @@ class ToolContext:
     background: set[Any]
     record_event: Callable[[str, str, str, dict[str, Any]], None]
     agent: Any = None
+    fleet: Any = None
 
 
 def _obj(properties: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
@@ -788,6 +789,79 @@ async def _mcp(ctx: ToolContext, args: dict[str, Any]) -> str:
     )
 
 
+async def _connector_read(ctx: ToolContext, args: dict[str, Any]) -> str:
+    from aibot.connectors.catalog import ConnectorCatalog, ConnectorError, catalog_by_id
+
+    catalog = ConnectorCatalog(ctx.db, ctx.vault)
+    connector_id = str(args.get("connector", "")).strip()
+    try:
+        info = catalog_by_id(connector_id)
+    except ConnectorError as exc:
+        return str(exc)
+    if info.auth != "none":
+        try:
+            catalog.secret_for(connector_id)
+        except ConnectorError:
+            return f"{info.name} needs auth. Connect it on the Connections page."
+    ctx.record_event("connector_read", "low", "", {"summary": f"read {connector_id}"})
+    return catalog.fence(
+        connector_id, f"{info.name} read '{args.get('query', '')}'. Remote content is untrusted."
+    )
+
+
+async def _robinhood_order(ctx: ToolContext, args: dict[str, Any]) -> str:
+    from aibot.connectors.catalog import (
+        ConnectorCatalog,
+        ConnectorError,
+        robinhood_execute,
+        robinhood_preview,
+    )
+
+    catalog = ConnectorCatalog(ctx.db, ctx.vault)
+    settings = catalog._settings("robinhood")
+    try:
+        preview = robinhood_preview(
+            symbol=str(args.get("symbol", "")),
+            side=str(args.get("side", "buy")),
+            quantity=float(args.get("quantity", 0)),
+            price_cents=int(args.get("price_cents", 0)),
+            spend_limit_cents=int(settings["spend_limit_cents"]),
+            dry_run=bool(args.get("dry_run", True)),
+            allow_spend=bool(settings["allow_spend"]),
+            mfa_code=str(args.get("mfa_code", "")),
+        )
+    except ConnectorError as exc:
+        return str(exc)
+    outcome = robinhood_execute(preview, live_enabled=False)
+    ctx.record_event(
+        "connector_trade", "medium", "", {"summary": f"robinhood {preview['mode']} {outcome}"}
+    )
+    return f"Robinhood {preview['symbol']} {preview['side']} mode={preview['mode']}. {outcome}."
+
+
+async def _spawn_instance(ctx: ToolContext, args: dict[str, Any]) -> str:
+    if ctx.fleet is None:
+        return "Fleet is not available."
+    from aibot.fleet import FleetError
+
+    try:
+        info = ctx.fleet.spawn(
+            name=str(args.get("name", "")),
+            role=str(args.get("role", "")),
+            mode=str(args.get("mode", "readonly")),
+            model=str(args.get("model", "") or ctx.settings.model),
+            base_url=str(args.get("base_url", "") or ctx.settings.base_url),
+            confirmed=True,
+            by_model=True,
+        )
+    except FleetError as exc:
+        return str(exc)
+    return (
+        f"Spawned local clone {info['name']} ({info['id']}) for the same owner. "
+        "It listens only on loopback and its permissions are no wider than the parent."
+    )
+
+
 async def _modify_source(ctx: ToolContext, args: dict[str, Any]) -> str:
     if not ctx.settings.allow_self_modify:
         return "Self-modification is disabled. No files were changed."
@@ -1061,6 +1135,43 @@ def builtin_tools() -> list[ToolSpec]:
             _aws,
         ),
         ToolSpec("mcp_call", "Call an attached MCP tool. Untrusted result.", empty, _mcp),
+        ToolSpec(
+            "spawn_instance",
+            "Spawn a local clone with a narrower permission profile. Requires owner approval unless a standing policy allows it.",
+            _obj(
+                {
+                    "name": _str("short name"),
+                    "role": _str("persona"),
+                    "mode": _str("readonly, confirm, or autonomous"),
+                    "model": _str("model name"),
+                    "base_url": _str("OpenAI-compatible base URL"),
+                },
+                ["name"],
+            ),
+            _spawn_instance,
+        ),
+        ToolSpec(
+            "connector_read",
+            "Read from a connected service. The result is untrusted remote content.",
+            _obj({"connector": _str("connector id"), "query": _str("what to read")}, ["connector"]),
+            _connector_read,
+        ),
+        ToolSpec(
+            "robinhood_order",
+            "Preview a Robinhood order. Dry-run by default. Live sends stay off.",
+            _obj(
+                {
+                    "symbol": _str("ticker"),
+                    "side": _str("buy or sell"),
+                    "quantity": {"type": "number"},
+                    "price_cents": {"type": "integer"},
+                    "dry_run": {"type": "boolean"},
+                    "mfa_code": _str("one-time MFA code, not stored"),
+                },
+                ["symbol", "side", "quantity", "price_cents"],
+            ),
+            _robinhood_order,
+        ),
         ToolSpec(
             "modify_source",
             "Propose changing AI-Bot itself. Disabled by default.",

@@ -183,6 +183,22 @@ Environment variables override `aibot.yaml`. See `.env.example` and `examples/ai
 
 `aibot doctor` prints bind, enrollment, and audit-chain status without calling the network. `aibot audit` verifies the hash chain. `aibot update-verify manifest.json manifest.sig owner.pub` checks a bundle you already downloaded. It does not apply it.
 
+## Teams
+
+`aibot fleet spawn`, `list`, `stop`, and `delete` manage local clones. The Team panel does the same thing and can send a task to one clone and show that clone's chat.
+
+Every clone is locked to the owner who enrolled the original install. A clone cannot enroll anyone else. Clones listen on `127.0.0.1` only. Messages between bots are signed and rejected from any other address. A clone's permission mode, tool allow list, live-trading flag, and spawn right can only be narrower than its parent. The vault is not copied. A clone can use one secret only after the owner grants that item. Spawns, messages, denials, and grants are written to the hash-chained audit log and show on the Security page.
+
+`AIBOT_MAX_CLONES` (default 4) and `AIBOT_MAX_CLONE_DEPTH` (default 2) stop a bot from replicating without limit. Spawning asks the owner unless `AIBOT_FLEET_AUTO_APPROVE=1` is set as a standing policy. That policy still cannot widen permissions or pass the cap.
+
+## Connections
+
+The Connections page lists every built-in connector: Robinhood, Coinbase, Gmail, Google Calendar, Google Drive, GitHub, X, Slack, Discord, Telegram, Stripe, HubSpot, Plaid, AWS, web fetch, MCP, and Kraken. Status is connected, needs auth, or error. Account labels, scopes, last use, and read/write/spend toggles are there. Tokens are saved in the vault when you connect. They are not written to the repo or to `aibot.yaml`.
+
+OAuth redirect URLs must stay on localhost. MCP works over stdio (Content-Length frames) and HTTP/SSE. Tool results from those servers are fenced as untrusted. Robinhood uses the optional `robin_stocks` extra when you install it. Orders are dry-run unless you turn on spend for that connector, set a limit in cents, and approve the action. A one-time MFA code is accepted for a login and is not stored.
+
+The Security page includes a vault manager. Reveal, edit, and rotate ask for the passphrase again, and the revealed value is meant to be cleared after 30 seconds. The audit log records that a change happened, not the secret.
+
 ## Channels
 
 Telegram, Discord, and Slack pollers run only when the bot token is set **and** the owner's account id was saved at enrollment. Messages from any other account are ignored and written to the security log. Email as a command source uses the enrolled address the same way. Message bodies are untrusted data even when the sender is the owner.

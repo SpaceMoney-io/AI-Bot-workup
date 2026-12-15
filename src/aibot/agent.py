@@ -210,6 +210,7 @@ class Agent:
                     untrusted=untrusted,
                     live_trading=self.settings.allow_live_trading,
                     allow_self_modify=self.settings.allow_self_modify,
+                    fleet_auto_approve=self.settings.fleet_auto_approve,
                 )
                 safe_args = self.redactor.scrub_obj(call.arguments)
                 if not isinstance(safe_args, dict):

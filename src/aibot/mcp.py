@@ -37,6 +37,32 @@ class MCPError(Exception):
     pass
 
 
+def parse_sse_json(text: str) -> list[dict[str, Any]]:
+    """Parse SSE blocks used by HTTP MCP servers. Returns JSON payloads only."""
+    messages: list[dict[str, Any]] = []
+    for block in text.split("\n\n"):
+        data_lines = [line[5:].strip() for line in block.splitlines() if line.startswith("data:")]
+        if not data_lines:
+            continue
+        payload = "\n".join(data_lines)
+        if payload == "[DONE]":
+            continue
+        messages.append(json.loads(payload))
+    return messages
+
+
+def mcp_result_text(payload: dict[str, Any]) -> str:
+    result = payload.get("result", payload)
+    if isinstance(result, dict):
+        content = result.get("content")
+        if isinstance(content, list):
+            parts = [str(item.get("text", "")) for item in content if isinstance(item, dict)]
+            return "\n".join(part for part in parts if part)
+        if isinstance(content, str):
+            return content
+    return json.dumps(result)[:8000]
+
+
 def initialize_request() -> dict[str, Any]:
     return {
         "jsonrpc": "2.0",

@@ -197,6 +197,64 @@ CREATE TABLE IF NOT EXISTS documents (
     content_enc TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS fleet_instances (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    role TEXT NOT NULL,
+    parent_id TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL,
+    model TEXT NOT NULL,
+    base_url TEXT NOT NULL,
+    profile_json TEXT NOT NULL,
+    data_dir TEXT NOT NULL,
+    workspace TEXT NOT NULL,
+    public_key_pem TEXT NOT NULL,
+    grant_sig TEXT NOT NULL,
+    owner_fingerprint TEXT NOT NULL,
+    current_task TEXT NOT NULL DEFAULT '',
+    listen_host TEXT NOT NULL DEFAULT '127.0.0.1',
+    listen_port INTEGER NOT NULL DEFAULT 0,
+    pid INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fleet_policy (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    auto_approve_spawn INTEGER NOT NULL DEFAULT 0,
+    max_clones INTEGER NOT NULL,
+    max_depth INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS vault_grants (
+    instance_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    purpose TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (instance_id, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS fleet_nonces (
+    nonce TEXT PRIMARY KEY,
+    seen_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fleet_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    instance_id TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    body_enc TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS connector_settings (
+    id TEXT PRIMARY KEY,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    allow_write INTEGER NOT NULL DEFAULT 0,
+    allow_spend INTEGER NOT NULL DEFAULT 0,
+    spend_limit_cents INTEGER NOT NULL DEFAULT 0,
+    last_used TEXT NOT NULL DEFAULT ''
+);
 """
 
 
