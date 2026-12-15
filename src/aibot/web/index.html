@@ -46,8 +46,9 @@
         <button data-panel="memory">Memory</button>
         <button data-panel="skills">Skills</button>
         <button data-panel="vault">Vault</button>
-        <button data-panel="connectors">Connectors</button>
+        <button data-panel="connectors">Connections</button>
         <button data-panel="models">Model</button>
+        <button data-panel="team">Team</button>
         <button data-panel="security">Security</button>
         <button data-panel="inspector">Inspector</button>
       </nav>
@@ -120,7 +121,7 @@
         <p id="generated" class="secret-once" hidden></p>
       </section>
       <section id="connectors" class="panel" hidden>
-        <header class="panel-head"><h2>Connectors</h2><p>Configured means an environment variable is set. Values are not shown.</p></header>
+        <header class="panel-head"><h2>Connections</h2><p>Credentials stay in the vault. Remote data is untrusted.</p></header>
         <div id="connector-list"></div>
       </section>
       <section id="models" class="panel" hidden>
@@ -139,6 +140,29 @@
         </form>
         <div id="preset-list"></div>
       </section>
+      <section id="team" class="panel" hidden>
+        <header class="panel-head"><h2>Team</h2><p>Local clones of this bot. Same owner. Loopback only.</p></header>
+        <form id="fleet-spawn" class="stack">
+          <input name="name" placeholder="Name" required>
+          <input name="role" placeholder="Role or persona">
+          <select name="mode">
+            <option value="readonly">readonly</option>
+            <option value="confirm">confirm</option>
+            <option value="autonomous">autonomous</option>
+          </select>
+          <label class="check"><input name="confirm" type="checkbox" required> I approve this clone</label>
+          <button type="submit">Spawn</button>
+        </form>
+        <div id="fleet-list"></div>
+        <article id="fleet-chat" hidden>
+          <h3 id="fleet-chat-title"></h3>
+          <pre id="fleet-chat-log"></pre>
+          <form id="fleet-send" class="row">
+            <input name="text" placeholder="Task for this clone" required>
+            <button>Send</button>
+          </form>
+        </article>
+      </section>
       <section id="security" class="panel" hidden>
         <header class="panel-head">
           <h2>Security</h2>
@@ -153,6 +177,16 @@
         </div>
         <canvas id="world" width="760" height="360"></canvas>
         <p class="hint">Map points use the local prefix file. IPs are not sent to a geolocation service.</p>
+        <h3>Vault</h3>
+        <p class="hint">Reveal and edit require your passphrase again. The value clears after 30 seconds and is not sent to the model.</p>
+        <div id="security-vault"></div>
+        <form id="security-vault-add" class="stack">
+          <input name="label" placeholder="Label" required>
+          <input name="username" placeholder="Username">
+          <input name="password" type="password" placeholder="Password or API key">
+          <label class="check"><input name="confirm" type="checkbox" required> I confirm this vault change</label>
+          <button type="submit">Add to vault</button>
+        </form>
         <h3>Timeline</h3>
         <div id="event-feed"></div>
         <h3>Recent inspections</h3>

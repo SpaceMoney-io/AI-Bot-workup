@@ -13,6 +13,7 @@ from aibot import __version__
 from aibot.app import serve
 from aibot.config import load_settings
 from aibot.crypto import AesGcmCipher, load_or_create_key
+from aibot.fleet import FleetError
 from aibot.inspector.engine import Inspector
 from aibot.llm.presets import PRESETS
 from aibot.owner import OwnerError
@@ -24,7 +25,9 @@ from aibot.vault import VaultError, generate_password
 
 main = typer.Typer(no_args_is_help=True, help="Local-first personal AI agent.")
 vault_app = typer.Typer(no_args_is_help=True, help="Encrypted credential vault.")
+fleet_app = typer.Typer(no_args_is_help=True, help="Local clones owned by the same person.")
 main.add_typer(vault_app, name="vault")
+main.add_typer(fleet_app, name="fleet")
 
 
 def _passphrase(value: str | None) -> str:
@@ -212,6 +215,76 @@ def vault_list(passphrase: str | None = typer.Option(None)) -> None:
     finally:
         runtime.vault.lock()
         runtime.close()
+
+
+def _fleet_runtime(passphrase: str | None) -> Runtime:
+    runtime = Runtime(load_settings())
+    try:
+        runtime.owner.login(_passphrase(passphrase), "")
+    except OwnerError as exc:
+        runtime.close()
+        raise typer.Exit(code=1) from exc
+    return runtime
+
+
+@fleet_app.command("list")
+def fleet_list(passphrase: str | None = typer.Option(None)) -> None:
+    """List the coordinator and its local clones."""
+    runtime = _fleet_runtime(passphrase)
+    try:
+        for item in runtime.fleet.list_instances():
+            typer.echo(f"{item['status']:8} {item['name']:16} {item['id']}")
+    finally:
+        runtime.close()
+
+
+@fleet_app.command("spawn")
+def fleet_spawn(
+    name: str,
+    role: str = typer.Option("", help="Persona for this clone."),
+    mode: str = typer.Option(
+        "readonly", help="readonly, confirm, or autonomous. Cannot exceed the parent."
+    ),
+    passphrase: str | None = typer.Option(None),
+) -> None:
+    """Spawn a loopback clone enrolled to the same owner."""
+    runtime = _fleet_runtime(passphrase)
+    try:
+        info = runtime.fleet.spawn(name=name, role=role, mode=mode, confirmed=True)
+    except FleetError as exc:
+        typer.echo(str(exc))
+        raise typer.Exit(code=1) from exc
+    finally:
+        runtime.close()
+    typer.echo(f"Spawned {info['name']} {info['id']} on 127.0.0.1")
+
+
+@fleet_app.command("stop")
+def fleet_stop(instance_id: str, passphrase: str | None = typer.Option(None)) -> None:
+    """Stop a local clone."""
+    runtime = _fleet_runtime(passphrase)
+    try:
+        runtime.fleet.stop(instance_id)
+    except FleetError as exc:
+        typer.echo(str(exc))
+        raise typer.Exit(code=1) from exc
+    finally:
+        runtime.close()
+    typer.echo("stopped")
+
+
+@fleet_app.command("delete")
+def fleet_delete(instance_id: str, passphrase: str | None = typer.Option(None)) -> None:
+    """Delete a local clone and its private workspace."""
+    runtime = _fleet_runtime(passphrase)
+    try:
+        runtime.fleet.delete(instance_id, confirmed=True)
+    except FleetError as exc:
+        typer.echo(str(exc))
+        raise typer.Exit(code=1) from exc
+    finally:
+        runtime.close()
+    typer.echo("deleted")
 
 
 if __name__ == "__main__":

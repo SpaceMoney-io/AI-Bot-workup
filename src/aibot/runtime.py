@@ -11,6 +11,7 @@ from aibot.audit import AuditLog
 from aibot.config import Settings, provider_api_key
 from aibot.crypto import AesGcmCipher, load_or_create_key
 from aibot.db import Database
+from aibot.fleet import Fleet
 from aibot.inspector.engine import Inspector
 from aibot.llm.openai_compat import AnthropicClient, OpenAICompatible
 from aibot.memory import MemoryStore
@@ -50,6 +51,15 @@ class Runtime:
         if settings.testing:
             self.anomaly.burst_limit = 100000
         self.memory = MemoryStore(self.db, self.field_cipher, self.redactor)
+        self.fleet = Fleet(
+            self.db,
+            settings,
+            self.audit,
+            self.record_event,
+            self.audit_cipher,
+            lambda: self.owner.signing_seed,
+            self._owner_pem,
+        )
         self.inspector = Inspector(
             quarantine_dir=settings.data_path / "quarantine",
             cipher=self.audit_cipher,
@@ -73,6 +83,7 @@ class Runtime:
             skills=self.skills,
             background=self.background,
             record_event=self.record_event,
+            fleet=self.fleet,
         )
         names = [spec.name for spec in self.tool_specs]
         self._handlers = {spec.name: spec.handler for spec in self.tool_specs}
@@ -92,6 +103,9 @@ class Runtime:
         )
         self.tool_context.agent = self.agent
         self.failures: dict[str, int] = {}
+
+    def _owner_pem(self) -> str:
+        return self.owner.public_signing_key()
 
     def record_event(
         self, event_type: str, severity: str, source_ip: str, detail: dict[str, Any]

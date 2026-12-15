@@ -55,6 +55,14 @@ The model is not the security boundary. Abliterated and ordinary models are both
 
 **Audit log.** Each row stores the previous row's hash. Verification walks the chain. Details are redacted, then encrypted with a local key file mode `0600`.
 
+## Clones and connectors
+
+A clone is another local process or data directory, not another user. Its owner lock file stores the original owner's public key and a grant signed by that key. Enrollment on a clone returns 403. Inter-bot HTTP is accepted only from `127.0.0.1` or `::1`, with a timestamp, a single-use nonce, and a signature. Binding a clone to any other address is refused even if `AIBOT_EXPOSE` is set.
+
+Permission profiles are checked when the clone is created. A wider mode, a new allow-list entry, a dropped denial, live trading, self-modification, or spawn rights the parent does not have are rejected. The vault file is not shared. Using a secret requires an owner-approved grant for that item id, and the tool result still does not contain the secret.
+
+Connectors keep tokens in that same vault. OAuth callbacks must use a loopback redirect. Spend is denied above the per-connector limit, and the default trading path is a dry-run that does not contact the broker. Connector reads are audit events. Their bodies are untrusted data.
+
 ## Residual risk
 
 - Someone with root on the machine, or physical access while the process is unlocked, can read memory.

@@ -185,7 +185,7 @@ def create_app(settings: Settings | None = None, llm: Any | None = None) -> Fast
         if len(window) > rt.settings.rate_limit_per_minute:
             return JSONResponse({"detail": "rate limit"}, status_code=429)
         path = request.url.path
-        if path.startswith("/api/hooks/"):
+        if path.startswith("/api/hooks/") or path == "/api/fleet/inbox":
             response = await call_next(request)
             return _cors(response, request, rt.settings)
         if path.startswith("/static/") or path in {"/", "/login"} or path in PUBLIC_PATHS:
@@ -205,6 +205,9 @@ def create_app(settings: Settings | None = None, llm: Any | None = None) -> Fast
         return _cors(response, request, rt.settings)
 
     _register(app)
+    from aibot.fleet_http import register_fleet_routes
+
+    register_fleet_routes(app)
     if (WEB_DIR / "static").is_dir():
         app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
     return app
@@ -243,6 +246,20 @@ def _confirmed(request: Request) -> bool:
     return request.headers.get("x-owner-confirm", "").lower() == "yes"
 
 
+def _passphrase_ok(rt: Runtime, passphrase: str) -> bool:
+    from aibot.crypto import verify_passphrase
+
+    row = rt.owner._row()
+    if row is None or not passphrase:
+        return False
+    return verify_passphrase(
+        passphrase,
+        str(row["passphrase_hash"]),
+        int(row["argon_memory"]),
+        int(row["argon_time"]),
+    )
+
+
 def _register(app: FastAPI) -> None:
     @app.get("/")
     @app.get("/login")
@@ -256,6 +273,17 @@ def _register(app: FastAPI) -> None:
     @app.post("/api/setup/enroll")
     async def enroll(body: EnrollBody, request: Request) -> JSONResponse:
         rt = _rt(request)
+        if rt.settings.clone:
+            rt.record_event(
+                "fleet_enroll_refused",
+                "high",
+                getattr(getattr(request.state, "client_ip", None), "address", ""),
+                {"summary": "Clone refused an attempt to enroll a different owner"},
+            )
+            return JSONResponse(
+                {"detail": "this clone is locked to the original owner"},
+                status_code=403,
+            )
         try:
             result = rt.owner.enroll(
                 display_name=body.display_name,
@@ -556,7 +584,7 @@ def _register(app: FastAPI) -> None:
             item = rt.vault.get_for_use(item_id)
         except VaultError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
-        rt.audit.record("owner", "vault_view", item.label, {"id": item.id})
+        rt.audit.record("owner", "vault_view", item.label, {"id": item.id, "expires_in": 30})
         return {
             "id": item.id,
             "label": item.label,
@@ -565,7 +593,46 @@ def _register(app: FastAPI) -> None:
             "api_key": item.api_key,
             "totp_seed": item.totp_seed,
             "notes": item.notes,
+            "expires_in": 30,
         }
+
+    @app.post("/api/vault/items/{item_id}")
+    async def vault_edit(item_id: str, body: VaultItemBody, request: Request) -> dict[str, bool]:
+        if not _confirmed(request):
+            raise HTTPException(status_code=400, detail="owner confirmation is required")
+        rt = _rt(request)
+        phrase = request.headers.get("x-owner-passphrase", "")
+        if not _passphrase_ok(rt, phrase):
+            raise HTTPException(status_code=401, detail="authentication failed")
+        try:
+            rt.vault.update(
+                item_id,
+                username=body.username,
+                password=body.password or None,
+                api_key=body.api_key or None,
+                totp_seed=body.totp_seed or None,
+                notes=body.notes or None,
+                url=body.url or None,
+                confirmed=True,
+            )
+        except VaultError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        rt.audit.record("owner", "vault_edit", item_id, {"id": item_id})
+        return {"ok": True}
+
+    @app.post("/api/vault/items/{item_id}/rotate")
+    async def vault_rotate(item_id: str, request: Request) -> dict[str, Any]:
+        if not _confirmed(request):
+            raise HTTPException(status_code=400, detail="owner confirmation is required")
+        rt = _rt(request)
+        if not _passphrase_ok(rt, request.headers.get("x-owner-passphrase", "")):
+            raise HTTPException(status_code=401, detail="authentication failed")
+        try:
+            fresh = rt.vault.rotate_password(item_id, confirmed=True)
+        except VaultError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        rt.audit.record("owner", "vault_rotate", item_id, {"id": item_id})
+        return {"password": fresh, "expires_in": 30}
 
     @app.post("/api/vault/generate")
     async def vault_generate(request: Request) -> dict[str, str]:
@@ -596,23 +663,67 @@ def _register(app: FastAPI) -> None:
 
     @app.get("/api/connectors")
     async def connectors(request: Request) -> dict[str, Any]:
-        del request
-        flags = {
-            "imap": bool(os.environ.get("IMAP_HOST")),
-            "smtp": bool(os.environ.get("SMTP_HOST")),
-            "google_calendar": bool(os.environ.get("GOOGLE_CALENDAR_ACCESS_TOKEN")),
-            "github": bool(os.environ.get("GITHUB_TOKEN")),
-            "x": bool(os.environ.get("X_BEARER_TOKEN")),
-            "kraken": bool(os.environ.get("KRAKEN_API_KEY")),
-            "coinbase": bool(os.environ.get("COINBASE_API_KEY_NAME")),
-            "aws": bool(os.environ.get("AWS_PROFILE") or os.environ.get("AWS_ACCESS_KEY_ID")),
-            "telegram": bool(os.environ.get("TELEGRAM_BOT_TOKEN")),
-            "discord": bool(os.environ.get("DISCORD_BOT_TOKEN")),
-            "slack": bool(os.environ.get("SLACK_BOT_TOKEN")),
-            "virustotal": bool(os.environ.get("VIRUSTOTAL_API_KEY")),
-            "sam_gov": bool(os.environ.get("SAM_GOV_API_KEY")),
-        }
-        return {"connectors": [{"id": key, "configured": value} for key, value in flags.items()]}
+        from aibot.connectors.catalog import ConnectorCatalog
+
+        rt = _rt(request)
+        rows = ConnectorCatalog(rt.db, rt.vault).list_status()
+        return {"connectors": [{**row, "configured": row["status"] == "connected"} for row in rows]}
+
+    @app.post("/api/connectors/{connector_id}/connect")
+    async def connector_connect(connector_id: str, request: Request) -> dict[str, str]:
+        from aibot.connectors.catalog import ConnectorCatalog, ConnectorError
+
+        if not _confirmed(request):
+            raise HTTPException(status_code=400, detail="owner confirmation is required")
+        payload = await request.json()
+        rt = _rt(request)
+        try:
+            ConnectorCatalog(rt.db, rt.vault).connect(
+                connector_id,
+                username=str(payload.get("username", "")),
+                secret=str(payload.get("secret", "")),
+                api_key=str(payload.get("api_key", "")),
+                confirmed=True,
+            )
+        except ConnectorError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        rt.audit.record("owner", "connector_connect", connector_id, {"id": connector_id})
+        return {"id": connector_id, "status": "connected"}
+
+    @app.post("/api/connectors/{connector_id}/disconnect")
+    async def connector_disconnect(connector_id: str, request: Request) -> dict[str, bool]:
+        from aibot.connectors.catalog import ConnectorCatalog, ConnectorError
+
+        if not _confirmed(request):
+            raise HTTPException(status_code=400, detail="owner confirmation is required")
+        rt = _rt(request)
+        try:
+            ConnectorCatalog(rt.db, rt.vault).disconnect(connector_id, confirmed=True)
+        except ConnectorError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        rt.audit.record("owner", "connector_disconnect", connector_id, {"id": connector_id})
+        return {"ok": True}
+
+    @app.post("/api/connectors/{connector_id}/permissions")
+    async def connector_permissions(connector_id: str, request: Request) -> dict[str, Any]:
+        from aibot.connectors.catalog import ConnectorCatalog, ConnectorError
+
+        if not _confirmed(request):
+            raise HTTPException(status_code=400, detail="owner confirmation is required")
+        payload = await request.json()
+        rt = _rt(request)
+        try:
+            settings = ConnectorCatalog(rt.db, rt.vault).set_permissions(
+                connector_id,
+                allow_write=bool(payload.get("allow_write", False)),
+                allow_spend=bool(payload.get("allow_spend", False)),
+                spend_limit_cents=int(payload.get("spend_limit_cents", 0)),
+                confirmed=True,
+            )
+        except (ConnectorError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        rt.audit.record("owner", "connector_permissions", connector_id, settings)
+        return {"permissions": settings}
 
     @app.get("/api/settings")
     async def get_settings(request: Request) -> dict[str, Any]:
@@ -853,6 +964,8 @@ def serve(settings: Settings | None = None) -> None:
     import uvicorn
 
     cfg = settings or load_settings()
+    if cfg.clone:
+        cfg = cfg.model_copy(update={"host": "127.0.0.1", "expose": False})
     try:
         assert_bind_allowed(cfg.host, cfg.expose, cfg.tls_cert, cfg.tls_key)
     except UnsafeBindError as exc:

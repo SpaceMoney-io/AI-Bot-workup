@@ -80,7 +80,7 @@ document.querySelectorAll("aside nav button").forEach((button) => {
     document.querySelectorAll("aside nav button").forEach((item) => item.classList.remove("active"));
     button.classList.add("active");
     document.querySelectorAll(".panel").forEach((panel) => { panel.hidden = panel.id !== button.dataset.panel; });
-    const loaders = { approvals: loadApprovals, tasks: loadTasks, routines: loadRoutines, memory: loadMemory, skills: loadSkills, vault: loadVault, connectors: loadConnectors, models: loadModels, security: loadSecurity };
+    const loaders = { approvals: loadApprovals, tasks: loadTasks, routines: loadRoutines, memory: loadMemory, skills: loadSkills, vault: loadVault, connectors: loadConnectors, models: loadModels, security: loadSecurity, team: loadTeam };
     const loader = loaders[button.dataset.panel];
     if (loader) loader();
   });
@@ -311,14 +311,201 @@ $("gen-pass").addEventListener("click", async () => {
 
 async function loadConnectors() {
   const data = await api("/api/connectors");
-  $("connector-list").innerHTML = "";
+  const root = $("connector-list");
+  root.innerHTML = "";
   data.connectors.forEach((item) => {
     const row = document.createElement("article");
     row.className = "item";
-    row.textContent = item.id + ": " + (item.configured ? "configured" : "not configured");
-    $("connector-list").append(row);
+    const title = document.createElement("strong");
+    title.textContent = item.name + " · " + item.status;
+    const meta = document.createElement("p");
+    meta.textContent = (item.account || "no account") + " · " + (item.scopes || []).join(", ") + (item.last_used ? " · last used " + item.last_used : "");
+    row.append(title, meta);
+    if (item.auth !== "none") {
+      const secret = document.createElement("input");
+      secret.type = "password";
+      secret.placeholder = "Token or password";
+      const user = document.createElement("input");
+      user.placeholder = "Account label";
+      const connect = document.createElement("button");
+      connect.textContent = item.status === "connected" ? "Reconnect" : "Connect";
+      connect.addEventListener("click", async () => {
+        await api("/api/connectors/" + item.id + "/connect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Owner-Confirm": "yes" },
+          body: JSON.stringify({ username: user.value, secret: secret.value, api_key: secret.value }),
+        });
+        secret.value = "";
+        loadConnectors();
+      });
+      const disconnect = document.createElement("button");
+      disconnect.className = "ghost";
+      disconnect.textContent = "Disconnect";
+      disconnect.addEventListener("click", async () => {
+        await api("/api/connectors/" + item.id + "/disconnect", { method: "POST", headers: { "X-Owner-Confirm": "yes" } });
+        loadConnectors();
+      });
+      row.append(user, secret, connect, disconnect);
+    }
+    const write = document.createElement("label");
+    write.className = "check";
+    write.textContent = "Allow write";
+    const writeBox = document.createElement("input");
+    writeBox.type = "checkbox";
+    writeBox.checked = !!item.allow_write;
+    write.prepend(writeBox);
+    const spend = document.createElement("label");
+    spend.className = "check";
+    spend.textContent = "Allow spend";
+    const spendBox = document.createElement("input");
+    spendBox.type = "checkbox";
+    spendBox.checked = !!item.allow_spend;
+    spend.prepend(spendBox);
+    const limit = document.createElement("input");
+    limit.type = "number";
+    limit.value = item.spend_limit_cents || 0;
+    limit.placeholder = "Spend limit (cents)";
+    const save = document.createElement("button");
+    save.className = "ghost";
+    save.textContent = "Save permissions";
+    save.addEventListener("click", async () => {
+      await api("/api/connectors/" + item.id + "/permissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Owner-Confirm": "yes" },
+        body: JSON.stringify({
+          allow_write: writeBox.checked,
+          allow_spend: spendBox.checked,
+          spend_limit_cents: Number(limit.value || 0),
+        }),
+      });
+      loadConnectors();
+    });
+    row.append(write, spend, limit, save);
+    root.append(row);
   });
 }
+
+let fleetSelected = "";
+
+async function loadTeam() {
+  const data = await api("/api/fleet");
+  const root = $("fleet-list");
+  root.innerHTML = "";
+  data.instances.forEach((item) => {
+    const row = document.createElement("article");
+    row.className = "item";
+    const title = document.createElement("strong");
+    title.textContent = item.name + " · " + item.status;
+    const task = document.createElement("p");
+    task.textContent = item.current_task ? "Task: " + item.current_task : (item.role || "");
+    row.append(title, task);
+    if (item.id !== "root") {
+      const open = document.createElement("button");
+      open.className = "ghost";
+      open.textContent = "Chat";
+      open.addEventListener("click", () => openFleetChat(item));
+      const stop = document.createElement("button");
+      stop.className = "ghost";
+      stop.textContent = "Stop";
+      stop.addEventListener("click", async () => {
+        await api("/api/fleet/" + item.id + "/stop", { method: "POST" });
+        loadTeam();
+      });
+      const remove = document.createElement("button");
+      remove.className = "ghost";
+      remove.textContent = "Delete";
+      remove.addEventListener("click", async () => {
+        await api("/api/fleet/" + item.id, { method: "DELETE", headers: { "X-Owner-Confirm": "yes" } });
+        loadTeam();
+      });
+      row.append(open, stop, remove);
+    }
+    root.append(row);
+  });
+}
+
+async function openFleetChat(item) {
+  fleetSelected = item.id;
+  $("fleet-chat").hidden = false;
+  $("fleet-chat-title").textContent = item.name;
+  const data = await api("/api/fleet/" + item.id + "/messages");
+  $("fleet-chat-log").textContent = data.messages.map((row) => row.direction + ": " + row.text).join("\n") || "(no messages)";
+}
+
+$("fleet-spawn").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const body = Object.fromEntries(new FormData(event.target));
+  delete body.confirm;
+  await api("/api/fleet/spawn", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Owner-Confirm": "yes" },
+    body: JSON.stringify(body),
+  });
+  event.target.reset();
+  loadTeam();
+});
+
+$("fleet-send").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = new FormData(event.target).get("text");
+  await api("/api/fleet/" + fleetSelected + "/message", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  event.target.reset();
+  openFleetChat({ id: fleetSelected, name: $("fleet-chat-title").textContent });
+});
+
+async function loadSecurityVault() {
+  const root = $("security-vault");
+  if (!root) return;
+  root.innerHTML = "";
+  let data;
+  try {
+    data = await api("/api/vault/items");
+  } catch (error) {
+    root.textContent = "Unlock the vault on the Vault panel to manage secrets here.";
+    return;
+  }
+  data.items.forEach((item) => {
+    const row = document.createElement("article");
+    row.className = "item";
+    row.textContent = item.label + " · " + (item.username || "no username") + " · " + (item.has_password ? "password set" : "no password");
+    const reveal = document.createElement("button");
+    reveal.className = "ghost";
+    reveal.textContent = "Reveal";
+    reveal.addEventListener("click", async () => {
+      const passphrase = window.prompt("Re-enter passphrase");
+      if (!passphrase) return;
+      const secret = await api("/api/vault/items/" + item.id + "/reveal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passphrase }),
+      });
+      const shown = document.createElement("p");
+      shown.textContent = secret.password || secret.api_key || "(empty)";
+      row.append(shown);
+      setTimeout(() => { shown.remove(); }, (secret.expires_in || 30) * 1000);
+    });
+    row.append(reveal);
+    root.append(row);
+  });
+}
+
+$("security-vault-add").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const body = Object.fromEntries(new FormData(event.target));
+  delete body.confirm;
+  await api("/api/vault/unlock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passphrase: body.password }) }).catch(() => {});
+  await api("/api/vault/items", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Owner-Confirm": "yes" },
+    body: JSON.stringify({ label: body.label, username: body.username, password: body.password }),
+  });
+  event.target.reset();
+  loadSecurityVault();
+});
 
 async function loadModels() {
   const settings = await api("/api/settings");
@@ -453,6 +640,7 @@ async function loadSecurity() {
     row.textContent = item.verdict + " · " + item.filename + " · " + item.sha256.slice(0, 12);
     inspections.append(row);
   });
+  await loadSecurityVault();
 }
 
 async function showInspection(report) {

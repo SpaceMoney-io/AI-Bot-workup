@@ -72,6 +72,11 @@ class Settings(BaseSettings):
     config_file: str = "aibot.yaml"
     stream_responses: bool = True
     webhook_max_skew_seconds: int = 300
+    clone: bool = False
+    instance_id: str = ""
+    max_clones: int = 4
+    max_clone_depth: int = 2
+    fleet_auto_approve: bool = False
 
     @property
     def data_path(self) -> Path:
