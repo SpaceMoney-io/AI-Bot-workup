@@ -9,7 +9,6 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.hashes import SHA256
-from tests.conftest import PASSPHRASE
 
 from aibot.llm.parser import parse_tool_calls, repair_json
 from aibot.mcp import decode_frames, encode_message, tools_call_request
@@ -20,6 +19,7 @@ from aibot.sandbox import SandboxError, resolve_in_root
 from aibot.security.injection import fence_untrusted
 from aibot.security.ssrf import SSRFError, assert_public_http_url
 from aibot.trading import PaperBroker, run_sma_backtest
+from tests.conftest import PASSPHRASE
 
 
 def test_parser_repairs_and_ignores_untrusted_regions() -> None:

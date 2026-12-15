@@ -9,7 +9,6 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from tests.conftest import PASSPHRASE, auth_headers, enroll
 
 from aibot.config import Settings
 from aibot.runtime import Runtime
@@ -17,6 +16,7 @@ from aibot.security.bind import UnsafeBindError, assert_bind_allowed
 from aibot.security.client_ip import resolve_client_ip
 from aibot.security.updates import UpdateError, verify_manifest
 from aibot.security.webhook import sign_body, verify_webhook
+from tests.conftest import PASSPHRASE, auth_headers, enroll
 
 PUBLIC = {
     ("GET", "/"),

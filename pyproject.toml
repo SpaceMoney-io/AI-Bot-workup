@@ -37,7 +37,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["mypy>=1.13.0", "pytest>=8.0.0", "ruff>=0.8.0"]
+dev = ["mypy>=1.13.0", "pytest>=8.0.0", "ruff==0.17.7"]
 aws = ["boto3>=1.35.0"]
 browser = ["playwright>=1.48.0"]
 keychain = ["keyring>=25.0.0"]
@@ -73,6 +73,9 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 ignore = ["E501", "B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["aibot", "tests"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["B011"]
