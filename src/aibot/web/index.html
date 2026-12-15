@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-Bot</title>
+  <link rel="stylesheet" href="/static/app.css?v=2">
+</head>
+<body>
+  <div id="gate">
+    <section class="card gate-card">
+      <p class="eyebrow">Local owner</p>
+      <h1>AI-Bot</h1>
+      <p class="lede" id="gate-lede">This install belongs to one person. Nothing here is shared with the project authors.</p>
+      <form id="enroll-form" hidden>
+        <label>Name <input name="display_name" required maxlength="80" autocomplete="nickname"></label>
+        <label>Passphrase <input name="passphrase" type="password" required minlength="12" autocomplete="new-password"></label>
+        <label class="check"><input name="enable_totp" type="checkbox"> Add a TOTP second factor</label>
+        <label>Telegram user id <input name="telegram_id" inputmode="numeric"></label>
+        <label>Discord user id <input name="discord_id"></label>
+        <label>Slack user id <input name="slack_id"></label>
+        <label>Email <input name="email" type="email" autocomplete="off"></label>
+        <button type="submit">Create owner</button>
+        <p id="totp-once" class="secret-once" hidden></p>
+      </form>
+      <form id="login-form" hidden>
+        <label>Passphrase <input name="passphrase" type="password" required autocomplete="current-password"></label>
+        <label>TOTP code <input name="totp_code" inputmode="numeric" autocomplete="one-time-code"></label>
+        <button type="submit">Unlock</button>
+      </form>
+      <p id="gate-error" class="error" role="alert"></p>
+    </section>
+  </div>
+
+  <div id="shell" hidden>
+    <aside>
+      <div class="brand">
+        <strong>AI-Bot</strong>
+        <span id="who"></span>
+      </div>
+      <nav>
+        <button data-panel="chat" class="active">Chat</button>
+        <button data-panel="approvals">Approvals</button>
+        <button data-panel="tasks">Tasks</button>
+        <button data-panel="routines">Routines</button>
+        <button data-panel="memory">Memory</button>
+        <button data-panel="skills">Skills</button>
+        <button data-panel="vault">Vault</button>
+        <button data-panel="connectors">Connectors</button>
+        <button data-panel="models">Model</button>
+        <button data-panel="security">Security</button>
+        <button data-panel="inspector">Inspector</button>
+      </nav>
+      <button id="theme" type="button">Theme</button>
+      <button id="logout" type="button">Lock session</button>
+    </aside>
+    <main>
+      <section id="chat" class="panel">
+        <header class="panel-head"><h2>Chat</h2><p>Streaming replies stay on this machine.</p></header>
+        <div id="transcript" class="transcript"></div>
+        <div id="approval-card" class="approval" hidden></div>
+        <form id="composer">
+          <div class="composer-tools">
+            <label class="file">Attach<input id="attach" type="file"></label>
+            <button type="button" id="mic">Voice in</button>
+            <button type="button" id="speak">Speak last</button>
+          </div>
+          <textarea name="message" rows="3" placeholder="Message" required></textarea>
+          <button type="submit">Send</button>
+        </form>
+        <p id="attach-note" class="hint"></p>
+      </section>
+
+      <section id="approvals" class="panel" hidden>
+        <header class="panel-head"><h2>Approvals</h2><p>Gated actions wait here.</p></header>
+        <div id="approval-list"></div>
+      </section>
+      <section id="tasks" class="panel" hidden>
+        <header class="panel-head"><h2>Tasks</h2><p>Background workers.</p></header>
+        <div id="task-list"></div>
+      </section>
+      <section id="routines" class="panel" hidden>
+        <header class="panel-head"><h2>Routines</h2></header>
+        <form id="routine-form" class="stack">
+          <input name="name" placeholder="Name" required>
+          <input name="cron" placeholder="0 9 * * 1" required>
+          <textarea name="prompt" placeholder="Prompt" required></textarea>
+          <button type="submit">Save routine</button>
+        </form>
+        <div id="routine-list"></div>
+      </section>
+      <section id="memory" class="panel" hidden>
+        <header class="panel-head"><h2>Memory</h2></header>
+        <form id="memory-search" class="row"><input name="q" placeholder="Search notes"><button>Search</button></form>
+        <pre id="memory-results"></pre>
+      </section>
+      <section id="skills" class="panel" hidden>
+        <header class="panel-head"><h2>Skills</h2></header>
+        <div id="skill-list"></div>
+        <pre id="skill-body"></pre>
+      </section>
+      <section id="vault" class="panel" hidden>
+        <header class="panel-head"><h2>Vault</h2><p>Secrets stay masked. The model never receives them.</p></header>
+        <p id="vault-state"></p>
+        <form id="vault-unlock" class="row">
+          <input name="passphrase" type="password" placeholder="Vault passphrase" required>
+          <button>Unlock</button>
+          <button type="button" id="vault-lock">Lock</button>
+        </form>
+        <div id="vault-items"></div>
+        <form id="vault-add" class="stack">
+          <input name="label" placeholder="Label" required>
+          <input name="username" placeholder="Username">
+          <input name="password" type="password" placeholder="Password">
+          <input name="url" placeholder="https://">
+          <label class="check"><input name="confirm" type="checkbox" required> I confirm this vault change</label>
+          <button type="submit">Add credential</button>
+        </form>
+        <button type="button" id="gen-pass">Generate password</button>
+        <p id="generated" class="secret-once" hidden></p>
+      </section>
+      <section id="connectors" class="panel" hidden>
+        <header class="panel-head"><h2>Connectors</h2><p>Configured means an environment variable is set. Values are not shown.</p></header>
+        <div id="connector-list"></div>
+      </section>
+      <section id="models" class="panel" hidden>
+        <header class="panel-head"><h2>Model</h2></header>
+        <form id="model-form" class="stack">
+          <label>Model <input name="model"></label>
+          <label>Base URL <input name="base_url"></label>
+          <label>Permission mode
+            <select name="permission_mode">
+              <option value="confirm">confirm</option>
+              <option value="readonly">readonly</option>
+              <option value="autonomous">autonomous</option>
+            </select>
+          </label>
+          <button type="submit">Save</button>
+        </form>
+        <div id="preset-list"></div>
+      </section>
+      <section id="security" class="panel" hidden>
+        <header class="panel-head">
+          <h2>Security</h2>
+          <p>How this install protected the machine. All of it is local.</p>
+          <a id="export-report" href="/api/security/report">Export report</a>
+        </header>
+        <div id="posture" class="grid"></div>
+        <div class="charts">
+          <canvas id="chart-time" width="640" height="220"></canvas>
+          <canvas id="chart-type" width="320" height="220"></canvas>
+          <canvas id="chart-sev" width="220" height="220"></canvas>
+        </div>
+        <canvas id="world" width="760" height="360"></canvas>
+        <p class="hint">Map points use the local prefix file. IPs are not sent to a geolocation service.</p>
+        <h3>Timeline</h3>
+        <div id="event-feed"></div>
+        <h3>Recent inspections</h3>
+        <div id="inspection-feed"></div>
+        <article id="event-detail" hidden></article>
+      </section>
+      <section id="inspector" class="panel" hidden>
+        <header class="panel-head"><h2>Download inspector</h2><p>Files are read, never executed.</p></header>
+        <div id="drop" class="drop">Drop a file here or choose one</div>
+        <input id="inspect-file" type="file">
+        <form id="inspect-path" class="stack">
+          <input name="path" placeholder="Path on this machine" required>
+          <input name="expected_sha256" placeholder="Publisher SHA-256 (optional)">
+          <button type="submit">Inspect path</button>
+        </form>
+        <article id="inspect-result"></article>
+      </section>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

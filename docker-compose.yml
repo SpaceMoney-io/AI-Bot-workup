@@ -1,0 +1,40 @@
+# Local-only compose. The published port is bound to 127.0.0.1.
+# One command with search and a local model:
+#   docker compose --profile bundle up --build
+# Agent only (still local TLS):
+#   docker compose up --build
+
+services:
+  aibot:
+    build: .
+    ports:
+      - "127.0.0.1:8443:8443"
+    environment:
+      AIBOT_BASE_URL: http://ollama:11434/v1
+      AIBOT_SEARXNG_URL: http://searxng:8080
+    volumes:
+      - aibot-data:/app/data
+      - ./workspace:/app/workspace
+      - aibot-certs:/certs
+    depends_on: []
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["bundle", "models"]
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+
+  searxng:
+    image: searxng/searxng:latest
+    profiles: ["bundle", "search"]
+    ports:
+      - "127.0.0.1:8088:8080"
+    volumes:
+      - ./docker/searxng:/etc/searxng:ro
+
+volumes:
+  aibot-data:
+  aibot-certs:
+  ollama:

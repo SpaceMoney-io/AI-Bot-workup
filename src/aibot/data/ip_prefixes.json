@@ -1,0 +1,4 @@
+[
+  {"cidr": "8.8.8.0/24", "country": "US", "label": "public resolver example"},
+  {"cidr": "203.0.113.0/24", "country": "US", "label": "documentation range"}
+]

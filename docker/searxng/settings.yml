@@ -1,0 +1,8 @@
+use_default_settings: true
+server:
+  secret_key: "change-me-this-is-a-local-compose-example"
+  bind_address: "0.0.0.0"
+search:
+  formats:
+    - html
+    - json

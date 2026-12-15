@@ -1,0 +1,131 @@
+:root {
+  color-scheme: dark;
+  --bg: #121410;
+  --bg-2: #1b1e18;
+  --ink: #f3f1e8;
+  --muted: #b7b3a6;
+  --line: #31352c;
+  --accent: #e0a45a;
+  --accent-ink: #23180c;
+  --ok: #8fbf7f;
+  --warn: #e0b15a;
+  --danger: #e07a62;
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+}
+body.light {
+  color-scheme: light;
+  --bg: #f6f3ec;
+  --bg-2: #fffdf8;
+  --ink: #1c1b16;
+  --muted: #5e5a52;
+  --line: #e4dccb;
+  --accent: #9a5b16;
+  --accent-ink: #fffaf3;
+  --shadow: 0 12px 30px rgba(60, 40, 10, 0.08);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+}
+button, input, textarea, select {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.55rem 0.7rem;
+}
+button {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 0;
+  cursor: pointer;
+}
+button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+#gate {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+.card, .panel, aside {
+  background: var(--bg-2);
+}
+.gate-card {
+  width: min(440px, 100%);
+  padding: 1.5rem;
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.eyebrow { letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); font-size: 0.75rem; }
+.lede, .hint, .panel-head p { color: var(--muted); }
+form.stack, .stack { display: grid; gap: 0.6rem; }
+label { display: grid; gap: 0.25rem; font-size: 0.92rem; }
+.check { display: flex; gap: 0.5rem; align-items: center; }
+.error { color: var(--danger); }
+.secret-once { background: #2a2418; padding: 0.7rem; border-radius: 10px; word-break: break-all; }
+#shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; min-width: 0; }
+aside, main { min-width: 0; }
+aside { padding: 1rem; display: flex; flex-direction: column; gap: 0.4rem; border-right: 1px solid var(--line); }
+aside nav { display: grid; gap: 0.25rem; }
+aside nav button, #theme, #logout { text-align: left; background: transparent; color: var(--ink); border: 0; }
+aside nav button.active { background: var(--accent); color: var(--accent-ink); }
+.brand { display: grid; margin-bottom: 0.6rem; }
+.brand span { color: var(--muted); font-size: 0.85rem; }
+main { padding: 1rem 1.2rem 2rem; }
+.panel-head { display: flex; justify-content: space-between; gap: 1rem; align-items: end; flex-wrap: wrap; }
+.transcript {
+  min-height: 45vh;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.bubble { max-width: 70ch; padding: 0.7rem 0.85rem; border-radius: 12px; white-space: pre-wrap; }
+.bubble.user { align-self: end; background: #2c3126; }
+.bubble.assistant { align-self: start; background: #242820; }
+.composer-tools, .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+#composer { display: grid; gap: 0.5rem; margin-top: 0.8rem; }
+#composer textarea { width: 100%; }
+.approval, .item, .event {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.8rem;
+  margin: 0.5rem 0;
+}
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.6rem; }
+.posture { padding: 0.8rem; border-radius: 12px; border: 1px solid var(--line); }
+.posture.ok { outline: 1px solid var(--ok); }
+.posture.bad { outline: 1px solid var(--danger); }
+.charts { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.6rem; margin: 1rem 0; }
+canvas { width: 100%; background: #10130f; border-radius: 12px; }
+body.light canvas { background: #fff; }
+.drop {
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  padding: 2rem;
+  text-align: center;
+  margin-bottom: 0.8rem;
+}
+.sev-high, .verdict-Dangerous { color: var(--danger); }
+.sev-medium, .verdict-Caution { color: var(--warn); }
+.sev-low, .verdict-Safe { color: var(--ok); }
+@media (max-width: 860px) {
+  #shell { grid-template-columns: minmax(0, 1fr); }
+  aside nav {
+    display: flex;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  aside nav button { flex: 0 0 auto; }
+  main, #composer, #composer textarea { max-width: 100%; }
+  .charts { grid-template-columns: 1fr; }
+  .bubble { max-width: 100%; }
+}
