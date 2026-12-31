@@ -10,6 +10,7 @@ import yaml
 from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from aibot.redaction import Redactor, redact_patterns
 from aibot.util import parse_csv
 
 
@@ -125,9 +126,23 @@ class Settings(BaseSettings):
 
     def redacted(self) -> dict[str, Any]:
         data = self.model_dump()
+        redactor = Redactor()
+        sensitive = {
+            key
+            for key in data
+            if any(word in key for word in ("key", "secret", "password", "token"))
+        }
+        for key in sensitive:
+            value = data[key]
+            if isinstance(value, str):
+                redactor.add(value)
+        known = redactor.secrets()
         for key in list(data):
-            if any(word in key for word in ("key", "secret", "password", "token")):
+            if key in sensitive:
                 data[key] = "" if not data[key] else "***"
+            elif isinstance(data[key], str):
+                value = data[key]
+                data[key] = redact_patterns(value, replacement="***", known=known)
         return data
 
 
