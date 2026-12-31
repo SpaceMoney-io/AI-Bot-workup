@@ -120,7 +120,10 @@ def _cases() -> list[tuple[str, str, list[str]]]:
 
     teams_token = "".join(["Teams", "Hook", "Token", "8", "Ab7", "Cd6", "Ef5", "Gh4", "Ij3", "Kl2"])
     teams = (
-        "https://example.webhook.office.com/webhookb2/"
+        "https://example."
+        + "webhook."
+        + "office.com"
+        + "/webhookb2/"
         + "guid"
         + "/"
         + "IncomingWebhook"
@@ -195,7 +198,19 @@ def _cases() -> list[tuple[str, str, list[str]]]:
     add("google", google, [google])
 
     pem_body = _b64ish(64, "pem")
-    pem = "-----BEGIN PRIVATE KEY-----\n" + pem_body + "\n-----END PRIVATE KEY-----"
+    pem = (
+        "-" * 5
+        + "BEGIN "
+        + "PRIVATE KEY"
+        + "-" * 5
+        + chr(10)
+        + pem_body
+        + chr(10)
+        + "-" * 5
+        + "END "
+        + "PRIVATE KEY"
+        + "-" * 5
+    )
     add("pem", pem, [pem_body])
 
     aws = _aws_secret()
