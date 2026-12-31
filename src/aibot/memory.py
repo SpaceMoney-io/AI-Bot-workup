@@ -42,6 +42,7 @@ class MemoryStore:
         return self.cipher.decrypt(blob)
 
     def ensure_conversation(self, conversation_id: str, title: str) -> None:
+        title = self.redactor.scrub(title)
         existing = self.db.query_one(
             "SELECT id FROM conversations WHERE id = ?", (conversation_id,)
         )

@@ -74,7 +74,8 @@ def doctor() -> None:
     typer.echo(f"permission mode: {settings.permission_mode}")
     typer.echo(f"sandbox: {settings.sandbox}")
     typer.echo("telemetry: off")
-    typer.echo(f"model: {settings.provider} {settings.model} @ {settings.base_url}")
+    redactor = Redactor()
+    typer.echo(redactor.scrub(f"model: {settings.provider} {settings.model} @ {settings.base_url}"))
 
 
 @main.command()

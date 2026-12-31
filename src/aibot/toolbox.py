@@ -333,7 +333,7 @@ async def _spawn(ctx: ToolContext, args: dict[str, Any]) -> str:
     now = iso_now()
     ctx.db.execute(
         "INSERT INTO tasks (id, title, status, result_enc, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (task_id, goal[:160], "running", "", now, now),
+        (task_id, ctx.redactor.scrub(goal)[:160], "running", "", now, now),
     )
 
     async def _job() -> None:

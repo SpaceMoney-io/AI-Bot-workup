@@ -30,6 +30,9 @@ class AuditLog:
             raw = json.dumps(detail or {}, sort_keys=True, ensure_ascii=True)
         scrubbed = self.redactor.scrub(raw)
         encrypted = self.cipher.encrypt(scrubbed)
+        actor = self.redactor.scrub(actor)
+        action = self.redactor.scrub(action)
+        target = self.redactor.scrub(target)
         previous = self.latest_hash()
         stamp = iso_now()
         body = canonical(
