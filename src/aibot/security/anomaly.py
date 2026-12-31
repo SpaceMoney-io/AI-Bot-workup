@@ -181,6 +181,9 @@ class AnomalyDetector:
     ) -> int:
         from aibot.util import iso_now
 
+        summary = self.audit.redactor.scrub(summary)
+        cleaned = self.audit.redactor.scrub_obj(detail or {})
+        detail = cleaned if isinstance(cleaned, dict) else {"detail": cleaned}
         audit_hash = self.audit.record(
             "security",
             event_type,

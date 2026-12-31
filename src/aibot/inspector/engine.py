@@ -95,6 +95,7 @@ class Inspector:
     ) -> dict[str, Any]:
         if len(data) > self.max_bytes:
             raise InspectionError("file is larger than the inspection limit")
+        filename = self.redactor.scrub(filename)
         if vt_upload and not vt_api_key:
             raise InspectionError("VirusTotal upload requires an API key and explicit consent")
         digest = sha256_bytes(data)
